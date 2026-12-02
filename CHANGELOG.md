@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2
+
+**The one where links open**
+
+- Links in Hyo now open when you click them. Web links and email links in a chat used to do nothing, on desktop and on your phone. That is fixed.
+- On desktop, a link to a local HTML page opens in your browser too.
+
 ## 1.0.1
 
 **The one where the question box gets fixed**
