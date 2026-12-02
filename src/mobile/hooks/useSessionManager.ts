@@ -700,21 +700,18 @@ export function useSessionManager(options: SessionManagerOptions) {
           processContentBlocks(blocksOf(event), ss, "assistant");
           updateTabLastAssistant(tabId, () => buildSnapshot(ss));
 
-          // Eagerly detect AskUserQuestion from the complete assistant event.
-          // The control_request arrives AFTER this, so set the question UI now.
-          // The control_request handler will update the id to the requestId.
-          const askTool = ss.toolCalls.find(
-            (t) => t.name === "AskUserQuestion" && !t.result && askedQuestions(t.input)
-          );
+          // Show the question as soon as Claude's message asking it arrives.
+          // Its control_request comes next and swaps in the requestId, which
+          // is what the answer is sent under. Only the event carrying the
+          // AskUserQuestion call opens it: every event after it leaves the
+          // open question and its requestId alone, or the answer would go out
+          // under the tool's id and never reach Claude.
+          const askTool = blocksOf(event).find((b) => b.type === "tool_use" && b.name === "AskUserQuestion");
           const questions = askTool && askedQuestions(askTool.input);
           if (askTool && questions) {
-            updateTabLastAssistant(tabId, () => ({
-              askQuestion: {
-                id: askTool.id,
-                questions,
-                answers: {},
-              },
-            }));
+            updateTabLastAssistant(tabId, (msg) =>
+              msg.askQuestion ? {} : { askQuestion: { id: askTool.id ?? "", questions, answers: {} } }
+            );
           }
           return;
         }

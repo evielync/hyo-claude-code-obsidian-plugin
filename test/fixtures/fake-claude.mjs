@@ -62,6 +62,30 @@ async function turn(text) {
     const answer = await new Promise((r) => pendingAnswers.set(request_id, r));
     write({ type: "assistant", message: { id: `tool-${n}`, role: "assistant", content: [{ type: "text", text: `Permission: ${answer.behavior}. ` }] } });
   }
+  if (/\bquestion\b/.test(text)) {
+    // AskUserQuestion: the tool call, then its request. The answer comes back
+    // in updatedInput.answers. "agentnoise": a sub-agent keeps working while
+    // the question is open, so its messages arrive in between.
+    const toolu = `toolu_q${++n}`;
+    const questions = [{ question: "Which body?", header: "Body", multiSelect: false, options: [{ label: "One", description: "First" }, { label: "Two", description: "Second" }, { label: "Three", description: "Third" }] }];
+    write({ type: "assistant", message: { id: `msg-q${n}`, role: "assistant", content: [{ type: "tool_use", id: toolu, name: "AskUserQuestion", input: { questions } }] } });
+    const request_id = `req-${++n}`;
+    write({ type: "control_request", request_id, request: { subtype: "can_use_tool", tool_name: "AskUserQuestion", input: { questions }, tool_use_id: toolu } });
+    let open = true;
+    if (/\bagentnoise\b/.test(text)) {
+      void (async () => {
+        for (let i = 0; open && i < 20; i++) {
+          await sleep(25);
+          if (open) write({ type: "assistant", parent_tool_use_id: "toolu_agent", isSidechain: true, message: { id: `side-${i}`, role: "assistant", content: [{ type: "text", text: `agent step ${i}` }] } });
+        }
+      })();
+    }
+    const answer = await new Promise((r) => pendingAnswers.set(request_id, r));
+    open = false;
+    const picked = Object.values(answer.updatedInput?.answers || {}).join(", ");
+    write({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolu, content: `User answered: ${picked}` }] } });
+    write({ type: "assistant", message: { id: `msg-a${n}`, role: "assistant", content: [{ type: "text", text: `You picked ${picked}. ` }] } });
+  }
   const reply = `Echo: ${text}`;
   const parts = reply.match(/.{1,6}/g) || [reply];
   const delay = /\bslow\b/.test(text) ? 120 : 10;
