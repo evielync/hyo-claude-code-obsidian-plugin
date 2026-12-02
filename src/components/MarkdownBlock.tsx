@@ -1,5 +1,6 @@
 import React, { useRef, useEffect } from "react";
 import { MarkdownRenderer, Component, type App } from "obsidian";
+import { openChatLink } from "../open-chat-link";
 import { transformScreenBlocks } from "../voice/voice-persona";
 
 interface MarkdownBlockProps {
@@ -44,9 +45,9 @@ export function MarkdownBlock({ app, content, sourcePath = "" }: MarkdownBlockPr
     }
   }, [app, content, sourcePath]);
 
-  // MarkdownRenderer produces .internal-link elements but doesn't wire up
-  // navigation — inside a custom view Obsidian won't handle the click for us.
-  // Catch clicks on internal links and open the note ourselves.
+  // MarkdownRenderer produces link elements but doesn't wire up navigation:
+  // inside a custom view Obsidian won't handle the click for us. Catch clicks
+  // on links and open the note or web page ourselves.
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -55,6 +56,13 @@ export function MarkdownBlock({ app, content, sourcePath = "" }: MarkdownBlockPr
       // Clicks land on elements; check it all the same before reaching in.
       const target = evt.target as Node | null;
       if (!target?.instanceOf(Element)) return;
+      const externalLink = target.closest<HTMLElement>("a.external-link");
+      if (externalLink) {
+        evt.preventDefault();
+        openChatLink(externalLink.getAttribute("href") ?? "");
+        return;
+      }
+
       const link = target.closest<HTMLElement>("a.internal-link");
       if (!link) return;
 
