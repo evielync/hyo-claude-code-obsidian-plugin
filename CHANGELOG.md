@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+**The one where the question box gets fixed**
+
+- When Claude used a question box and you had a subagent running, it would enter an infinite loop where the answers would never be sent. That is fixed.
+
 ## 1.0.0
 
 **The one where Hyo comes out of beta**
