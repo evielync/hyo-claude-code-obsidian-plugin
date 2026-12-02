@@ -71,6 +71,7 @@ Hyo is a front end for the Claude Code CLI, which runs on your computer. That's 
 - **Reads your user name and environment.** Hyo uses your home folder, `PATH` and shell to find the `claude` CLI where your terminal would. On a Mac, it reads your user name to look up Claude Code's sign-in in the Keychain (`security find-generic-password`) for the usage meter. Nothing is fingerprinted or sent anywhere.
 - **Opens a local network port (`net`), only if you turn on mobile access.** The gateway listens on `127.0.0.1` only, and Tailscale carries it privately to your phone. It's off by default.
 - **Lists vault files.** This feeds the note picker and finds the notes that note commands apply to.
+- **Opens links you click (`shell`).** A web or email link in a chat message opens in your browser or mail app. On desktop, a link to a local HTML page opens in your browser too. Other local files never open from a link, and nothing opens unless you click it.
 - **Uses the clipboard.** Hyo only writes to it, when you click a copy button. It never reads it.
 - **Keeps device-local state in `localStorage`.** Your open tabs on the phone are cached for offline start-up. A one-time move of open tabs from older versions of Hyo also reads it. Settings that belong to one device use Obsidian's own device storage.
 
