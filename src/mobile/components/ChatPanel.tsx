@@ -152,7 +152,6 @@ export function ChatPanel({ sessionManager, plugin, app, isShown }: ChatPanelPro
     sendQuestionAnswer,
     sendQueuedNow,
     stopGeneration,
-    stopJob,
     compact,
     recoverSession,
     retryAfterClaudeUpdate,
@@ -1150,7 +1149,7 @@ export function ChatPanel({ sessionManager, plugin, app, isShown }: ChatPanelPro
         </div>
       )}
 
-      <BackgroundJobs jobs={activeJobs} onStop={stopJob} />
+      <BackgroundJobs jobs={activeJobs} />
 
       {macAway && (
         <div className="hyo-mac-away" role="status">

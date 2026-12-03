@@ -103,8 +103,6 @@ export interface ProcLike {
     destination?: string
   ): void;
   sendInterrupt(): void;
-  /** Stop one background job by its task id (the CLI's `stop_task`). */
-  stopTask?(taskId: string): void;
   stop(): void;
   isRunning(): boolean;
   /** Change the permission mode of the running process; returns the request's id (its answer comes back as a control_response). */
@@ -866,11 +864,6 @@ export class SessionOwner {
     this.proc?.sendInterrupt();
   }
 
-  /** Stop one background job; the chat and any other jobs carry on. */
-  stopTask(taskId: string): void {
-    this.proc?.stopTask?.(taskId);
-  }
-
   /**
    * Stop the process so the next message starts a fresh one (after a Claude
    * update or sign-in, a repaired conversation, a different agent). Refused
@@ -1175,10 +1168,6 @@ export class OwnerTransport implements ProcLike {
     this.owner.interrupt();
   }
 
-  stopTask(taskId: string): void {
-    this.owner.stopTask(taskId);
-  }
-
   /** "Send now" on a waiting message: into the reply under way (every view shows it). */
   sendNow(qid: string): boolean {
     return this.owner.sendNow(qid);
@@ -1411,10 +1400,6 @@ export function gatewaySession(message: unknown, ws: object, sink: GatewayClient
     }
     case "interrupt":
       if (tabId) phoneTabs.get(tabId)?.owner.interrupt();
-      return true;
-    case "stop_task":
-      // The stop on one background job's line, from the phone.
-      if (tabId && typeof m.taskId === "string") phoneTabs.get(tabId)?.owner.stopTask(m.taskId);
       return true;
     case "send_now":
       // "Send now" on a message waiting in this conversation.

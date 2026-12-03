@@ -175,7 +175,6 @@ export function ChatPanel({ sessionManager, plugin, app, claudeVersion, onUpdate
     sendQuestionAnswer,
     sendQueuedNow,
     stopGeneration,
-    stopJob,
     compact,
     recoverSession,
     retryAfterClaudeUpdate,
@@ -1215,7 +1214,7 @@ export function ChatPanel({ sessionManager, plugin, app, claudeVersion, onUpdate
         </div>
       )}
 
-      <BackgroundJobs jobs={activeJobs} onStop={stopJob} />
+      <BackgroundJobs jobs={activeJobs} />
 
       {activeClosedElsewhere && (
         <div className="hyo-closed-elsewhere">

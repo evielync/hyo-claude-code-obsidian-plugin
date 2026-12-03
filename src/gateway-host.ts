@@ -21,8 +21,7 @@
 //   { type:'prompt',       tabId, text, content?, qid?, sessionId?, askFirst?, agent?, model?, appendSystemPrompt? }
 //   { type:'reattach',     tabIds:[...] }
 //   { type:'permission_response', tabId, requestId, behavior, toolName?, updatedInput? }
-//   { type:'interrupt',    tabId }                (Stop: ends the reply; background jobs carry on)
-//   { type:'stop_task',    tabId, taskId }        (the stop on one background job's line)
+//   { type:'interrupt',    tabId }
 //   { type:'send_now',     tabId, qid }   ("Send now" on a waiting message; session-owner.ts)
 //   { type:'stop',         tabId }
 //   { type:'generate_title', requestId, userMessage, assistantMessage }

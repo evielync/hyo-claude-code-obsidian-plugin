@@ -4797,31 +4797,6 @@ button.hyo-callline:hover { background: var(--background-secondary); }
 .hyo-job-title {
   color: var(--text-faint);
 }
-/* Stop for one job; the composer's Stop ends only the reply. */
-.hyo-job-stop {
-  flex: 0 0 auto;
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-faint);
-  cursor: pointer;
-}
-.hyo-job-stop:hover {
-  color: var(--text-error);
-  background: var(--background-modifier-hover);
-}
-.is-mobile .hyo-job-stop {
-  width: 28px;
-  height: 28px;
-}
 @media (prefers-reduced-motion: reduce) {
   .hyo-job, .hyo-job-avatar::after { animation: none; }
 }
