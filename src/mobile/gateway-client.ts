@@ -575,6 +575,11 @@ export class GatewayClient {
     this.send({ type: "interrupt", tabId });
   }
 
+  /** Stop one background job in this conversation on the Mac. */
+  stopTask(tabId: string, taskId: string): void {
+    this.send({ type: "stop_task", tabId, taskId });
+  }
+
   /** "Send now" on a message waiting in this conversation: the Mac sends it into the reply under way. */
   sendNow(tabId: string, qid: string): void {
     this.send({ type: "send_now", tabId, qid });

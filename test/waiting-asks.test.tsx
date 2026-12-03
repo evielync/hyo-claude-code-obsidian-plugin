@@ -38,3 +38,12 @@ test("asks go when their job ends, or all of them when the process ends", () => 
   // A reply still being written shows its own cards; it isn't doubled at the bottom.
   assert.deepEqual(waitingAsks([{ role: "assistant", streaming: true, permissionRequests: [ask] }]), []);
 });
+
+test("each background job's line has its own stop, and it stops that job", async () => {
+  const { BackgroundJobs } = await import("../src/components/BackgroundJobs");
+  const jobs = [{ id: "bg-1", title: "Check Gmail", activity: "", agentType: "general-purpose", startedAt: 1 }];
+  const html = renderToStaticMarkup(<BackgroundJobs jobs={jobs} onStop={() => {}} />);
+  assert.match(html, /hyo-job-stop/);
+  assert.match(html, /aria-label="Stop Check Gmail"/);
+  assert.doesNotMatch(renderToStaticMarkup(<BackgroundJobs jobs={jobs} />), /hyo-job-stop/);
+});

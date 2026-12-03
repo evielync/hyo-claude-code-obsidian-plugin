@@ -191,6 +191,10 @@ export class GatewayTransport {
     this.client.interrupt(this.tabId);
   }
 
+  stopTask(taskId: string): void {
+    this.client.stopTask(this.tabId, taskId);
+  }
+
   /** "Send now" on a waiting message: the Mac sends it into the reply under way (every view shows it). */
   sendNow(qid: string): void {
     this.client.sendNow(this.tabId, qid);

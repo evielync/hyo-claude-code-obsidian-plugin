@@ -1379,6 +1379,14 @@ export function useSessionManager(options: SessionManagerOptions) {
     transportsRef.current[stateRef.current.activeTabId]?.sendNow(qid);
   }, []);
 
+  /**
+   * The stop on one background job's line. Only that job ends; the line goes
+   * when Claude reports it stopped (task_updated), and the chat carries on.
+   */
+  const stopJob = useCallback((jobId: string) => {
+    transportsRef.current[stateRef.current.activeTabId]?.stopTask(jobId);
+  }, []);
+
   const stopGeneration = useCallback(() => {
     const tabId = stateRef.current.activeTabId;
     transportsRef.current[tabId]?.sendInterrupt();
@@ -1991,6 +1999,7 @@ export function useSessionManager(options: SessionManagerOptions) {
     sendQuestionAnswer,
     sendQueuedNow,
     stopGeneration,
+    stopJob,
     compact,
     recoverSession,
     retryAfterClaudeUpdate,

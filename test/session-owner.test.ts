@@ -45,6 +45,9 @@ function fakes() {
       sendInterrupt() {
         rec.sent.push({ interrupt: true });
       },
+      stopTask(id: string) {
+        rec.sent.push({ stopTask: id });
+      },
       stop() {
         rec.stopped = true;
       },
@@ -656,4 +659,16 @@ test("an approval Claude withdraws is no longer open", () => {
   procs[0].emit(ask("r-1"));
   procs[0].emit({ type: "control_cancel_request", request_id: "r-1" });
   assert.deepEqual(lastOpen(v.events).ids, []);
+});
+
+test("Stop on one background job reaches Claude for that job only; the chat's process carries on", () => {
+  const { procs, make } = fakes();
+  const owner = new SessionOwner(make, { sessionId: "s-1" });
+  const v = listen();
+  const sub = owner.subscribe(v.sub);
+  owner.send(sub, spec(), "check my email", "q1");
+  const t = new OwnerTransport(owner, spec(), { onMessage() {}, onError() {}, onClose() {} } as any);
+  t.stopTask("job-1");
+  assert.deepEqual(procs[0].sent.at(-1), { stopTask: "job-1" });
+  assert.equal(procs[0].stopped, false);
 });

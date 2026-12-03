@@ -364,6 +364,11 @@ export class ClaudeTransport {
     return request_id;
   }
 
+  /**
+   * Stop: ends the reply under way. Background agents keep running
+   * (`spare_background_tasks`, read from Claude Code 2.1.325); each has its
+   * own stop (`stopTask`). An older CLI ignores the field and stops them too.
+   */
   sendInterrupt(): void {
     if (!this.proc?.stdin?.writable) return;
 
@@ -371,10 +376,22 @@ export class ClaudeTransport {
       JSON.stringify({
         type: "control_request",
         request_id: nodeCrypto().randomUUID(),
-        request: { subtype: "interrupt" },
+        request: { subtype: "interrupt", spare_background_tasks: true },
       }) + "\n";
 
     this.proc.stdin.write(msg);
+  }
+
+  /** Stop one background agent (its `task_id`), leaving the chat and the others running. */
+  stopTask(taskId: string): void {
+    if (!this.proc?.stdin?.writable || !taskId) return;
+    this.proc.stdin.write(
+      JSON.stringify({
+        type: "control_request",
+        request_id: nodeCrypto().randomUUID(),
+        request: { subtype: "stop_task", task_id: taskId },
+      }) + "\n"
+    );
   }
 
   stop(): void {
