@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3
+
+**The one where pressing Stop doesn't end sub-agent work**
+
+- Fixed a bug where if you stopped a turn in the main conversation it would also stop all background tasks. Background tasks now continue.
+
 ## 1.0.2
 
 **The one where links open**
