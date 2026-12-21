@@ -2,8 +2,9 @@
 
 ## 1.0.3
 
-**The one where pressing Stop doesn't end sub-agent work**
+**The one where Opus 5.6 and Sonnet 5.6 arrive**
 
+- New models: Opus 5.6 and Sonnet 5.6.
 - Fixed a bug where if you stopped a turn in the main conversation it would also stop all background tasks. Background tasks now continue.
 
 ## 1.0.2
