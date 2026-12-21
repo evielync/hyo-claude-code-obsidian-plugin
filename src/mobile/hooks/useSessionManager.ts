@@ -418,7 +418,8 @@ export function useSessionManager(options: SessionManagerOptions) {
             if (t?.isMain && sessionId !== optionsRef.current.mainChatSessionId) {
               optionsRef.current.onMainChatSession?.(sessionId);
               // Named in History too, wherever it's opened.
-              void saveCustomTitle(optionsRef.current.gatewayUrl, sessionId, MAIN_CHAT_TITLE);
+              saveCustomTitle(optionsRef.current.gatewayUrl, sessionId, MAIN_CHAT_TITLE)
+                .catch((e) => console.error("[hyo] Couldn't save the title:", e));
             }
             setState((prev) => ({
               ...prev,

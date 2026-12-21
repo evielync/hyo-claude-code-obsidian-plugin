@@ -46,5 +46,13 @@ for (const f of files) {
   });
   built.push(outfile);
 }
-const r = spawnSync(process.execPath, ["--test", ...built], { stdio: "inherit" });
+// The whole run takes seconds. A test that leaves something running (an open
+// socket, a reconnect timer) keeps its file from exiting, and without a limit
+// the run waits forever and holds up the release build with it.
+const LIMIT_MS = 5 * 60_000;
+const r = spawnSync(process.execPath, ["--test", ...built], { stdio: "inherit", timeout: LIMIT_MS, killSignal: "SIGKILL" });
+if (r.error?.code === "ETIMEDOUT") {
+  console.error(`\nTests still running after ${LIMIT_MS / 60_000} minutes: a test file left something open and never exited. The file running last above is the one to look at.`);
+  process.exit(1);
+}
 process.exit(r.status ?? 1);

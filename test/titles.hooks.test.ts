@@ -114,4 +114,7 @@ test("desktop and phone: a greeting opener gets a real title, a typed one is kep
   assert.equal(pTab().title, "Hi Norm");
   P().sendMessage("Draft the launch email for Thursday");
   await waitFor("phone: titled from the real message", () => pTab().title === "About: Draft the launch email for Thursday", 15000);
+  // The tab shows the title before the Mac has saved it. Finish on the save,
+  // so the teardown never closes the connection with it still on its way.
+  await waitFor("phone: the title is saved on the Mac", () => (GatewayClient.get(url) as any).renamePending.size === 0);
 });

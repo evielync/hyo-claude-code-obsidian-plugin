@@ -84,12 +84,11 @@ export async function searchPastSessions(gatewayUrl: string, query: string): Pro
   }
 }
 
+// Rejects when the save doesn't reach the Mac, so callers only refresh
+// History after a save that landed. A refresh after a failed save would ask
+// a closed connection for the list, and GatewayClient.get() opens a new one.
 export async function saveCustomTitle(gatewayUrl: string, sessionId: string, title: string): Promise<void> {
-  try {
-    await GatewayClient.get(gatewayUrl).rename(sessionId, title);
-  } catch (e) {
-    console.error("[hyo] Failed to save custom title:", e);
-  }
+  await GatewayClient.get(gatewayUrl).rename(sessionId, title);
 }
 
 // Persist pinned/closed to the shared session metadata via the gateway.
