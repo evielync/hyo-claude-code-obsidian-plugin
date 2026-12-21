@@ -93,9 +93,9 @@ function model(id: string, name: string): ModelOption {
 
 export const MODEL_OPTIONS: ModelOption[] = [
   model("claude-fable-5-2", "Fable 5.2"),
-  model("claude-opus-5-5", "Opus 5.5"),
+  model("claude-opus-5-6", "Opus 5.6"),
   model("claude-opus-4-8", "Opus 4.8"),
-  model("claude-sonnet-5-5", "Sonnet 5.5"),
+  model("claude-sonnet-5-6", "Sonnet 5.6"),
   model("claude-haiku-5-5", "Haiku 5.5"),
 ];
 
@@ -142,6 +142,10 @@ const MIN_CLAUDE_VERSION: Record<string, string> = {
   // to 2.1.319 run it as "unrecognized_model"; 2.1.321 is the first that knows
   // it (there is no 2.1.320). Tested 2026-11-10.
   "claude-fable-5-2": "2.1.321",
+  // 2.1.325 to 2.1.353 run both as "unrecognized_model"; 2.1.354 is the first
+  // release that knows them. Tested 2026-12-22.
+  "claude-opus-5-6": "2.1.354",
+  "claude-sonnet-5-6": "2.1.354",
 };
 
 /** Minimum Claude Code version for a model, or null when it has none. */

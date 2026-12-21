@@ -125,7 +125,7 @@ export const DEFAULT_SETTINGS: HyoSettings = {
   cliPath: "/usr/local/bin/claude",
   // Must be a model the picker actually offers — otherwise a fresh install
   // shows a raw model ID in the status bar with nothing ticked in the picker.
-  model: "claude-sonnet-5-5",
+  model: "claude-sonnet-5-6",
   effortLevel: DEFAULT_EFFORT,
   customModels: [],
   permissionMode: "manual",

@@ -539,6 +539,17 @@ export default class HyoPlugin extends Plugin {
       this.settings.model = "claude-haiku-5-5";
       await this.saveData(this.settings);
     }
+    // Opus 5.6 and Sonnet 5.6 replaced 5.5 in the picker, and Sonnet 5.6 is the
+    // default for new installs. Runs after the older migrations above, so a
+    // setting still on Opus 5 or Sonnet 5 lands on 5.6 too.
+    if (this.settings.model === "claude-opus-5-5") {
+      this.settings.model = "claude-opus-5-6";
+      await this.saveData(this.settings);
+    }
+    if (this.settings.model === "claude-sonnet-5-5") {
+      this.settings.model = "claude-sonnet-5-6";
+      await this.saveData(this.settings);
+    }
     // The CLI renamed the "default" permission mode to "manual" at some
     // point after 2.1.32. Settings saved under the old CLI still have the
     // old string, which the new CLI rejects as an invalid --permission-mode

@@ -25,10 +25,10 @@ import { parseSavedDesk, type SavedDesk } from "../../types/session-desk";
 // Re-export for convenience
 export type { PastSession };
 
-// Locked scope: mobile Hyo always talks to Chad on Sonnet 5.5. The gateway
+// Locked scope: mobile Hyo always talks to Chad on Sonnet 5.6. The gateway
 // enforces both server-side regardless of what's sent — these are just the
 // values shown in the UI.
-const LOCKED_MODEL = "claude-sonnet-5-5";
+const LOCKED_MODEL = "claude-sonnet-5-6";
 const LOCKED_AGENT = ""; // empty = the CLI default agent
 
 // ------- types -------

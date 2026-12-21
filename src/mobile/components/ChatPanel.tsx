@@ -588,7 +588,7 @@ export function ChatPanel({ sessionManager, plugin, app, isShown }: ChatPanelPro
   // agent and permission mode once the Mac has said, else what this phone
   // would start it with.
   const currentAgent = activeAgent || plugin.settings.defaultAgent || agents[0]?.name || "default";
-  const currentModel = activeModel || plugin.settings.model || "claude-sonnet-5-5";
+  const currentModel = activeModel || plugin.settings.model || "claude-sonnet-5-6";
   // Each choice here is for the conversation in view, exactly as the same
   // control does it on the desktop (see the session manager).
   const setAgent = useCallback(
