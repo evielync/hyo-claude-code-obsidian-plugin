@@ -987,7 +987,9 @@ export function ChatPanel({ sessionManager, plugin, app, isShown }: ChatPanelPro
         }
       }
 
-      if (e.key === "Enter" && !e.shiftKey) {
+      // The on-screen keyboard has no Shift+Return, so Return is a new line
+      // and the send button sends. A hardware keyboard can use Cmd/Ctrl+Return.
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         handleSend();
       }
@@ -1425,6 +1427,7 @@ export function ChatPanel({ sessionManager, plugin, app, isShown }: ChatPanelPro
                 generating: activeGenerating,
                 hasContent: !!inputValue.trim() || attachedFiles.length > 0,
                 inCall: inVoiceView,
+                sendWhileGenerating: true,
               })}
               onSend={handleSend}
               onStop={stopGeneration}

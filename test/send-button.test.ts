@@ -9,3 +9,8 @@ test("one button: call when the box is empty, send once there's text, stop while
   assert.equal(sendButtonMode({ generating: true, hasContent: false, inCall: false }), "stop");
   assert.equal(sendButtonMode({ generating: false, hasContent: false, inCall: true }), "send", "during a call the call bar is the control");
 });
+
+test("on a phone, typing while Claude answers offers send so a follow-up can queue", () => {
+  assert.equal(sendButtonMode({ generating: true, hasContent: true, inCall: false, sendWhileGenerating: true }), "send");
+  assert.equal(sendButtonMode({ generating: true, hasContent: false, inCall: false, sendWhileGenerating: true }), "stop");
+});

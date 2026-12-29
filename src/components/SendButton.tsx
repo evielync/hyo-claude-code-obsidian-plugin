@@ -11,8 +11,9 @@ import React from "react";
 
 export type SendButtonMode = "stop" | "send" | "call";
 
-export function sendButtonMode(opts: { generating: boolean; hasContent: boolean; inCall: boolean }): SendButtonMode {
-  if (opts.generating) return "stop";
+export function sendButtonMode(opts: { generating: boolean; hasContent: boolean; inCall: boolean; sendWhileGenerating?: boolean }): SendButtonMode {
+  // Where Return doesn't send, the button is the only way to queue a follow-up.
+  if (opts.generating) return opts.sendWhileGenerating && opts.hasContent ? "send" : "stop";
   if (opts.hasContent || opts.inCall) return "send";
   return "call";
 }
