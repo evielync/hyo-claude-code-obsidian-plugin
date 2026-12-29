@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.4
+
+**The one where we fix Enter on mobile**
+
+- On your phone and iPad, Return now starts a new line, so you can write lists and paragraphs. Tap the send button when you're ready. With a hardware keyboard, Cmd+Return sends.
+- You can send a follow-up from your phone while Claude is still replying. Type it and the stop button turns into send.
+
 ## 1.0.3
 
 **The one where Opus 5.6 and Sonnet 5.6 arrive**
