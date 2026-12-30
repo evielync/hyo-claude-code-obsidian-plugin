@@ -20,6 +20,16 @@ export function sendButtonMode(opts: { generating: boolean; hasContent: boolean;
   return "call";
 }
 
+/**
+ * Pressing the button must not take focus from the message box. On the phone,
+ * losing focus closes the keyboard, the input card drops with it, and the tap
+ * lands on nothing: the first tap only closed the keyboard. Keeping focus
+ * where it is lets the one tap reach the button.
+ */
+function keepFocus(e: React.PointerEvent | React.MouseEvent) {
+  e.preventDefault();
+}
+
 export function SendButton({
   mode,
   onSend,
@@ -36,7 +46,7 @@ export function SendButton({
 }) {
   if (mode === "stop") {
     return (
-      <button className="hyo-send-btn hyo-stop" title="Stop generation" aria-label="Stop generation" onClick={onStop}>
+      <button className="hyo-send-btn hyo-stop" title="Stop generation" aria-label="Stop generation" onClick={onStop} onPointerDown={keepFocus} onMouseDown={keepFocus}>
         <svg width="16" height="16" viewBox="0 0 16 16">
           <rect x="3" y="3" width="10" height="10" rx="1" fill="currentColor" />
         </svg>
@@ -45,7 +55,7 @@ export function SendButton({
   }
   if (mode === "call") {
     return (
-      <button className="hyo-send-btn hyo-call" title="Start a voice call" aria-label="Start a voice call" onClick={onCall}>
+      <button className="hyo-send-btn hyo-call" title="Start a voice call" aria-label="Start a voice call" onClick={onCall} onPointerDown={keepFocus} onMouseDown={keepFocus}>
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M3 10v4" />
           <path d="M7.5 6.5v11" />
@@ -57,7 +67,7 @@ export function SendButton({
     );
   }
   return (
-    <button className="hyo-send-btn" title="Send (Enter)" aria-label="Send" onClick={onSend} disabled={disabled}>
+    <button className="hyo-send-btn" title="Send (Enter)" aria-label="Send" onClick={onSend} onPointerDown={keepFocus} onMouseDown={keepFocus} disabled={disabled}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
         <path d="M8 14V2M8 2L3 7M8 2L13 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>

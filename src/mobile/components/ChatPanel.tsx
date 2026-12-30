@@ -1456,7 +1456,12 @@ export function ChatPanel({ sessionManager, plugin, app, isShown }: ChatPanelPro
                 dictating,
               })}
               disabled={voiceMode.voiceState === "thinking"}
-              onSend={dictating ? sendDictation : handleSend}
+              onSend={() => {
+                if (dictating) sendDictation();
+                else handleSend();
+                // One tap sends, then the keyboard goes away.
+                inputRef.current?.blur();
+              }}
               onStop={stopGeneration}
               onCall={() => {
                 if (!activeVoiceMode) handleVoiceModeToggle();
