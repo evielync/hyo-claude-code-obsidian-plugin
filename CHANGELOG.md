@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5
+
+**The one where we fix voice and dictation**
+
+- On phone and iPad, you could start a voice call while you were dictating. That is fixed. That button now sends your dictation.
+
 ## 1.0.4
 
 **The one where we fix Enter on mobile**
