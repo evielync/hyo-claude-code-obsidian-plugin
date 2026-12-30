@@ -25,6 +25,10 @@ const store = new Map<string, string>();
   },
   setTimeout,
   clearTimeout,
+  setInterval,
+  clearInterval,
+  addEventListener: () => {},
+  removeEventListener: () => {},
 };
 
 import { WebSocketServer } from "ws";
@@ -33,7 +37,7 @@ import { useSessionManager as useDesk } from "../src/hooks/useSessionManager";
 import { useSessionManager as usePhone } from "../src/mobile/hooks/useSessionManager";
 import { attachGatewaySocket } from "../src/gateway-host";
 import { ClaudeTransport } from "../src/claude-transport";
-import { setSessionOwnerFactory, shutdownSessionOwners, gatewaySessionReset } from "../src/session-owner";
+import { setSessionOwnerFactory, shutdownSessionOwners, gatewaySessionReset, findSessionOwner } from "../src/session-owner";
 import { OpenConversationsStore, setOpenConversationsFactory, type OpenEntry } from "../src/open-conversations";
 import { getProjectDir, hasTranscript, transcriptLineCount, listPinned } from "../src/session-parser";
 import { GatewayClient } from "../src/mobile/gateway-client";
@@ -154,6 +158,66 @@ test("the desktop and phone session managers show the same conversation, live", 
   assert.equal(P().activeClosedElsewhere, true, "with the note saying why");
   P().setDraft(pTab().id, "");
   await waitFor("the close goes ahead once the box is empty", () => !pTab());
+});
+
+test("a Mac panel that lost its conversation's owner still shows what the phone sends, without a reload", async (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "hyo-hooks-cwd-"));
+  process.env.FAKE_PROJECT_DIR = getProjectDir(cwd);
+  setSessionOwnerFactory({
+    make: (spec, on) => new ClaudeTransport({ ...spec, sessionId: spec.sessionId || undefined, resume: !!spec.sessionId && hasTranscript(spec.cwd, spec.sessionId), ...on }),
+    transcriptLines: (c, sid) => transcriptLineCount(c, sid),
+    graceMs: 300,
+  });
+  let saved: OpenEntry[] | null = [];
+  setOpenConversationsFactory(() => new OpenConversationsStore({ load: () => saved, save: (e) => (saved = e), seed: () => [] }));
+  const config: any = { vault: cwd, cwd, getCwd: () => cwd, cliPath: fake, defaultAgent: "", defaultModel: "claude-opus-5-5", getLiveVoice: () => ({}), onConnectUrl: () => {}, onStatus: () => {}, updateClaude: async () => ({ ok: false }) };
+  const server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+  await new Promise<void>((r) => server.once("listening", () => r()));
+  server.on("connection", (ws) => attachGatewaySocket(ws as any, { config: () => config, env: () => process.env }));
+  const url = `ws://127.0.0.1:${(server.address() as any).port}`;
+  const desk = mountHook(useDesk as any, { cliPath: fake, cwd, model: "claude-opus-5-5", effort: "medium", permissionMode: "default", defaultAgent: "", autoGenerateTitles: false, mainChat: false }) as any;
+  const phone = mountHook(usePhone as any, { gatewayUrl: url, model: "claude-sonnet-5-5", agent: "", askFirst: true, mainChat: false }) as any;
+  t.after(() => {
+    desk.unmount();
+    phone.unmount();
+    GatewayClient.get(url).destroy();
+    gatewaySessionReset();
+    shutdownSessionOwners();
+    setSessionOwnerFactory(null);
+    setOpenConversationsFactory(null);
+    server.close();
+  });
+  const D = () => desk.result();
+  const P = () => phone.result();
+  await waitFor("the phone connects", () => GatewayClient.get(url).getStatus() === "connected");
+  D().sendMessage("hello from the laptop");
+  await waitFor("the laptop's reply", () => replies(D().tabs.at(-1)).includes("Echo: hello from the laptop"));
+  const sid = D().tabs.at(-1).cliSessionId;
+  const dTab = () => D().tabs.find((x: any) => x.cliSessionId === sid);
+  const pTab = () => P().tabs.find((x: any) => x.cliSessionId === sid);
+  await waitFor("the phone has it", () => replies(pTab()).includes("Echo: hello from the laptop"));
+  P().switchTab(pTab().id);
+  await phone.flush();
+  await waitFor("idle", () => !dTab().generating && !pTab().generating);
+
+  // The conversation's owner goes out from under the laptop's panel (the
+  // state the panel was in on 30 Dec 2026, however it got there), and
+  // nothing changes in the panel's tabs afterwards.
+  findSessionOwner(cwd, sid)!.shutdown();
+  await desk.flush();
+
+  P().sendMessage("Hello?");
+  await waitFor("the laptop shows the phone's message and the reply, with no reload", () => replies(dTab()).includes("Echo: Hello?"));
+  assert.deepEqual(said(dTab()), ["hello from the laptop", "Hello?"], "once each, in order");
+  await waitFor("the phone's own view", () => replies(pTab()).includes("Echo: Hello?"));
+
+  // And the other way: the laptop sends, the phone shows it.
+  D().switchTab(dTab().id);
+  await desk.flush();
+  D().sendMessage("back from the laptop");
+  await waitFor("the phone shows the laptop's message and reply", () => replies(pTab()).includes("Echo: back from the laptop"));
+  assert.deepEqual(said(pTab()), ["hello from the laptop", "Hello?", "back from the laptop"]);
+  assert.deepEqual(said(dTab()), ["hello from the laptop", "Hello?", "back from the laptop"]);
 });
 
 test("the phone never sits on 'Loading conversation…': a Mac that doesn't answer ends in a plain error", async (t) => {

@@ -13,7 +13,8 @@ import { cleanupOldAttachments } from "./attachments";
 import { debug, setDebug } from "./debug";
 import { probeCliCapabilities } from "./cli-capabilities";
 import { startGatewayHost, stopGatewayHost, GatewayStatus } from "./gateway-host";
-import { setSessionOwnerFactory, shutdownSessionOwners, fileLock, onTurnEnded } from "./session-owner";
+import { setSessionOwnerFactory, shutdownSessionOwners, fileLock, onTurnEnded, setSyncTrace } from "./session-owner";
+import { writeSyncTrace } from "./sync-trace";
 import { ReadState, setReadStateFactory, readState, UNREAD_FILE } from "./read-state";
 import { ClaudeTransport } from "./claude-transport";
 import { OpenConversationsStore, setOpenConversationsFactory, legacyDesk, OPEN_LIST_FILE, type OpenEntry } from "./open-conversations";
@@ -102,6 +103,7 @@ export default class HyoPlugin extends Plugin {
       const fs = nodeFs();
       const path = nodePath();
       const os = nodeOs();
+      setSyncTrace(writeSyncTrace);
       setSessionOwnerFactory({
         make: (spec, on) =>
           new ClaudeTransport({
@@ -478,6 +480,7 @@ export default class HyoPlugin extends Plugin {
       // background jobs in them) ends with it. Known limitation.
       try { shutdownSessionOwners(); } catch { /* ignore */ }
       setSessionOwnerFactory(null);
+      setSyncTrace(null);
       setOpenConversationsFactory(null);
       setReadStateFactory(null);
     }

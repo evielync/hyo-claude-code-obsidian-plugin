@@ -5,7 +5,7 @@ import { turnStarted, queued as queuedElsewhere, permissionAnswered, replayBase,
 import { newStreamState, processContentBlocks, buildSnapshot, endTurn, startsTurnOfItsOwn, openReply, isInjectedContext, type StreamState } from "../reply-stream";
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { normalizeModelId } from "../claude-transport";
-import { OwnerTransport, mainChatOwner, sessionOwner, findSessionOwner, unexpectedExitNotice } from "../session-owner";
+import { OwnerTransport, mainChatOwner, sessionOwner, findSessionOwner, unexpectedExitNotice, onOwnerMade, syncTrace } from "../session-owner";
 
 // Every tab's Claude connection: a subscription to the Mac's one process for
 // its conversation, shared with other panels and the phone (session-owner.ts).
@@ -1690,6 +1690,7 @@ export function useSessionManager(options: SessionManagerOptions) {
   }, [state.tabs]);
 
   // Which conversation each tab last subscribed to (its history is in step from then on).
+  const ensuringRef = useRef(false);
   const listenedRef = useRef(new Map<string, string>());
   // This render's subscribe and history helpers, for the effect below: it
   // runs again when the tabs change, which is when one can need subscribing.
@@ -1697,11 +1698,26 @@ export function useSessionManager(options: SessionManagerOptions) {
   listenHelpersRef.current = { openTransport, readHistory };
   // Every open conversation listens from the moment it's open: what's said on
   // the phone or in another panel shows here as it happens, and a turn
-  // already under way is caught up (session-owner.ts).
-  useEffect(() => {
+  // already under way is caught up (session-owner.ts). Checked whenever the
+  // tabs change, whenever a conversation gets a new owner (the phone starting
+  // one this panel had let go of), when the window comes back into focus, and
+  // every so often besides, so a view that has stopped hearing its
+  // conversation never stays that way until Obsidian is reloaded.
+  const ensureListening = (why: string) => {
+    // Subscribing can make the conversation's owner, which calls back in
+    // here ("new owner"): this pass is already doing that tab.
+    if (ensuringRef.current) return;
+    ensuringRef.current = true;
+    try {
+      ensureListeningPass(why);
+    } finally {
+      ensuringRef.current = false;
+    }
+  };
+  const ensureListeningPass = (why: string) => {
     const { openTransport, readHistory } = listenHelpersRef.current;
     const cwd = optionsRef.current.cwd;
-    for (const t of state.tabs) {
+    for (const t of stateRef.current.tabs) {
       const have = transportsRef.current[t.id];
       if (t.isMain) {
         if (have || !mainChatOwner(cwd)) continue;
@@ -1709,27 +1725,66 @@ export function useSessionManager(options: SessionManagerOptions) {
         continue;
       }
       if (!t.cliSessionId) continue;
-      // Already listening to this conversation (a tab moved to a new one
-      // lets go of the old first).
-      if (have && have.owner.sessionId === t.cliSessionId && !have.owner.isReleased) continue;
+      const owner = findSessionOwner(cwd, t.cliSessionId);
+      // Already listening to this conversation's one owner (a tab moved to a
+      // new conversation lets go of the old first).
+      if (have && have.owner.sessionId === t.cliSessionId && !have.owner.isReleased && have.isRunning() && (!owner || owner === have.owner)) continue;
+      const first = listenedRef.current.get(t.id) !== t.cliSessionId;
+      if (!first) {
+        // This view was listening to this conversation and stopped: say how,
+        // so a message that didn't show here can be traced (~/.hyo/sync.log).
+        const how = !have
+          ? "had no subscription"
+          : have.owner.isReleased
+            ? "was on an owner that had been let go"
+            : !have.isRunning()
+              ? "had detached"
+              : owner && owner !== have.owner
+                ? "was on a different owner from the conversation's"
+                : "was on another conversation";
+        syncTrace(`desktop view ${t.id} on ${t.cliSessionId} ${how}; subscribing again (${why})`);
+      }
       if (have) {
         have.stop();
         delete transportsRef.current[t.id];
       }
-      // A turn started or ended since this tab's history was read: read it
-      // again, stopping where any turn under way began, so the catch-up
-      // below neither misses nor repeats anything.
-      const owner = findSessionOwner(cwd, t.cliSessionId);
-      const first = listenedRef.current.get(t.id) !== t.cliSessionId;
       listenedRef.current.set(t.id, t.cliSessionId);
-      if (first && owner && owner.seq !== (t.historySeq ?? 0) && !t.generating && !turnRunningRef.current[t.id]) {
+      // Read the history again before subscribing, stopping where any turn
+      // under way began, so the catch-up neither misses nor repeats anything:
+      // opening it when a turn started or ended since it was read, and
+      // always after this view stopped hearing it (turns may have gone by).
+      if (!t.generating && !turnRunningRef.current[t.id] && (first ? !!owner && owner.seq !== (t.historySeq ?? 0) : true)) {
         const { messages, seq } = readHistory(t.cliSessionId);
         const tabId = t.id;
-        setState((prev) => ({ ...prev, tabs: prev.tabs.map((x) => (x.id === tabId ? { ...x, messages, historySeq: seq } : x)) }));
+        // Keep anything still waiting to go from here.
+        setState((prev) => ({
+          ...prev,
+          tabs: prev.tabs.map((x) => (x.id === tabId ? { ...x, messages: [...messages, ...x.messages.filter((m) => !!m.queuedId)], historySeq: seq } : x)),
+        }));
       }
       openTransport(t.id, t.cliSessionId);
     }
+  };
+  const ensureListeningRef = useRef(ensureListening);
+  ensureListeningRef.current = ensureListening;
+  useEffect(() => {
+    ensureListeningRef.current("tabs changed");
   }, [state.tabs]);
+  useEffect(() => {
+    const cwd = optionsRef.current.cwd;
+    const offMade = onOwnerMade((ownerCwd, sessionId) => {
+      if (ownerCwd !== cwd) return;
+      if (stateRef.current.tabs.some((t) => t.cliSessionId === sessionId && !t.isMain)) ensureListeningRef.current("new owner");
+    });
+    const onFocus = () => ensureListeningRef.current("window focus");
+    window.addEventListener("focus", onFocus);
+    const timer = window.setInterval(() => ensureListeningRef.current("check"), 20_000);
+    return () => {
+      offMade();
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(timer);
+    };
+  }, []);
   // ---- The main chat --------------------------------------------------------
   // Settings → Main chat on: a pinned first tab carrying the one long
   // conversation, and what Hyo opens to when nothing else is open. Off: it

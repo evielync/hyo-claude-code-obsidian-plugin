@@ -22,6 +22,10 @@ const store = new Map<string, string>();
   },
   setTimeout,
   clearTimeout,
+  setInterval,
+  clearInterval,
+  addEventListener: () => {},
+  removeEventListener: () => {},
 };
 
 import { WebSocketServer } from "ws";

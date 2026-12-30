@@ -40,6 +40,11 @@ export interface TransportOptions {
   onMessage: (msg: unknown) => void;
   onError: (error: string) => void;
   onClose: (code: number | null) => void;
+  /**
+   * The Mac had let this tab go (the phone was away too long) and it is
+   * listening again: anything said while it was away has to be read back.
+   */
+  onRejoin?: () => void;
   // Kept for structural parity with ClaudeTransport's TransportOptions —
   // the gateway locks these server-side (always agent "chad", Sonnet 5,
   // permission-mode "default"), so none of these are sent over the wire.
@@ -133,7 +138,10 @@ export class GatewayTransport {
         this.options.onClose(msg.code);
         // The Mac had let this tab go (away too long, or the Mac restarted):
         // hear it again, caught up on anything under way.
-        if (msg.gone && this.running) this.attach();
+        if (msg.gone && this.running) {
+          this.attach();
+          this.options.onRejoin?.();
+        }
       } else if (msg.type === "error") {
         this.options.onError(msg.error);
       }

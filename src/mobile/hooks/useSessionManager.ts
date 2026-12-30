@@ -145,6 +145,8 @@ export function useSessionManager(options: SessionManagerOptions) {
   const [pastSessions, setPastSessions] = useState<PastSession[]>([]);
 
   const transportsRef = useRef<Record<string, GatewayTransport>>({});
+  // Reads a tab's conversation again (set below, used by its transport).
+  const catchUpRef = useRef<(tabId: string) => void>(() => {});
   // Each tab's background jobs, in step with tab.jobs for the guards below.
   const jobsRef = useRef<Record<string, JobMap>>({});
   const jobsRunning = (tabId: string) => hasRunningJobs(jobsRef.current[tabId]);
@@ -1048,6 +1050,9 @@ export function useSessionManager(options: SessionManagerOptions) {
       appendSystemPrompt: promptFor(currentTab),
       onMessage: makeProcessEvent(tabId),
       onError: (error) => console.error("[hyo] Gateway error:", error),
+      // Back after the Mac had let this tab go: read the conversation again,
+      // so what was said on the Mac (or elsewhere) meanwhile shows here.
+      onRejoin: () => catchUpRef.current(tabId),
       onClose: (code) => {
         if (transportsRef.current[tabId] !== transport) return;
         const wasGenerating = stateRef.current.tabs.find((t) => t.id === tabId)?.generating;
@@ -1498,6 +1503,34 @@ export function useSessionManager(options: SessionManagerOptions) {
       })
       .finally(() => requestedRef.current.delete(id));
   }, [ensureTransport]);
+
+  /**
+   * Read a tab's conversation again after the phone was away long enough for
+   * the Mac to let it go: the newest page replaces what it shows, keeping
+   * anything still waiting to go from here. Skipped while a turn is under
+   * way (the Mac's catch-up for that turn rebuilds it).
+   */
+  const catchUp = (id: string) => {
+    const url = optionsRef.current.gatewayUrl;
+    const tab = stateRef.current.tabs.find((t) => t.id === id);
+    const transport = transportsRef.current[id];
+    if (!url || !tab?.cliSessionId || !transport || tab.generating) return;
+    const sessionId = tab.cliSessionId;
+    const wait = optionsRef.current.historyTimeoutMs ?? HISTORY_TIMEOUT_MS;
+    settleWithin(loadSessionHistory(url, sessionId, { tabId: transport.wireId, timeoutMs: wait }), wait + 5000, "Your Mac didn't send it in time.")
+      .then((history) => {
+        const messages = withCalls(toChat(history), history.voiceCalls || [], history.offset, history.total);
+        setState((prev) => ({
+          ...prev,
+          tabs: prev.tabs.map((t) => {
+            if (t.id !== id || t.cliSessionId !== sessionId || t.generating) return t;
+            return { ...t, messages: [...messages, ...t.messages.filter((m) => !!m.queuedId)], historyOffset: history.offset };
+          }),
+        }));
+      })
+      .catch((e: unknown) => console.error("[hyo] Couldn't catch the conversation up:", errorMessage(e)));
+  };
+  catchUpRef.current = catchUp;
 
   /** Try loading a conversation's history again (after it failed). */
   const retryLoad = useCallback((tabId: string) => {

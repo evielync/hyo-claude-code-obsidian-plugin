@@ -1036,6 +1036,37 @@ export interface OwnerFactory {
 const owners = new Map<string, SessionOwner>();
 let factory: OwnerFactory | null = null;
 const turnListeners = new Set<(cwd: string, owner: SessionOwner) => void>();
+const madeListeners = new Set<(cwd: string, sessionId: string, owner: SessionOwner) => void>();
+let traceSink: ((msg: string) => void) | null = null;
+
+/**
+ * Where a view's subscription going missing is written down (the desktop's
+ * ~/.hyo/sync.log, set by the plugin). Null: nowhere (mobile, tests).
+ */
+export function setSyncTrace(fn: ((msg: string) => void) | null): void {
+  traceSink = fn;
+}
+
+/** Leave a line in the sync trace. Never throws. */
+export function syncTrace(msg: string): void {
+  try {
+    traceSink?.(msg);
+  } catch {
+    /* tracing must never break a conversation */
+  }
+}
+
+/**
+ * Hear every owner made for a conversation (a phone starting one the Mac's
+ * panels had let go of, say), so every view showing that conversation can
+ * subscribe to it before its first message goes.
+ */
+export function onOwnerMade(fn: (cwd: string, sessionId: string, owner: SessionOwner) => void): () => void {
+  madeListeners.add(fn);
+  return () => {
+    madeListeners.delete(fn);
+  };
+}
 
 const keyOf = (cwd: string, sessionId: string) => `${cwd}\u0000${sessionId}`;
 const mainKey = (cwd: string) => `${cwd}\u0000\u0000main`;
@@ -1090,8 +1121,16 @@ export function sessionOwner(cwd: string, sessionId: string): SessionOwner | nul
     o = undefined;
   }
   if (!o && factory) {
-    o = new SessionOwner(factory.make, optionsFor(cwd, sessionId));
-    owners.set(keyOf(cwd, sessionId), o);
+    const made = new SessionOwner(factory.make, optionsFor(cwd, sessionId));
+    owners.set(keyOf(cwd, sessionId), made);
+    o = made;
+    for (const l of [...madeListeners]) {
+      try {
+        l(cwd, sessionId, made);
+      } catch (e) {
+        console.error("[hyo] An owner listener failed:", e);
+      }
+    }
   }
   return o || null;
 }
@@ -1382,6 +1421,9 @@ export function gatewaySession(message: unknown, ws: object, sink: GatewayClient
         return true;
       }
       const pt = phoneTabFor(tabId, owner, ws, sink);
+      // Every other view of this conversation hears the message through the
+      // owner. Written down so a Mac panel that didn't show it can be traced.
+      syncTrace(`phone message in ${owner.sessionId || tabId}: ${owner.subscribers - 1} other view(s) listening`);
       const content: unknown[] = isBlockList(m.content) && m.content.length ? m.content : [{ type: "text", text: m.text }];
       const specSid = tabId === MAIN_CHAT_WIRE_ID ? str(m.sessionId) || null : sid;
       owner.send(pt.sub, ctx.specFor(phonePrompt(m), specSid), content, typeof m.qid === "string" ? m.qid : undefined, { silent: m.silent === true });
