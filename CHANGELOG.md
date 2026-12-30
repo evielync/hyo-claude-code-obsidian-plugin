@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.6
+
+**The one where we fix the send button on the phone and phone messages not showing on the Mac**
+
+- A message sent from Hyo on the phone sometimes didn't show in the same conversation on the Mac until Obsidian was reloaded. That is fixed: it shows straight away, and anything said on one while the other was away is there when you come back.
+- On the phone, tapping send with the keyboard up only closed the keyboard, and you had to tap again to send. That is fixed: one tap sends, then the keyboard closes.
+
 ## 1.0.5
 
 **The one where we fix voice and dictation**
