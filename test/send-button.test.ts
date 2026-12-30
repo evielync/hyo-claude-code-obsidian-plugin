@@ -14,3 +14,8 @@ test("on a phone, typing while Claude answers offers send so a follow-up can que
   assert.equal(sendButtonMode({ generating: true, hasContent: true, inCall: false, sendWhileGenerating: true }), "send");
   assert.equal(sendButtonMode({ generating: true, hasContent: false, inCall: false, sendWhileGenerating: true }), "stop");
 });
+
+test("while dictating the button is send, never call, so one tap finishes and sends", () => {
+  assert.equal(sendButtonMode({ generating: false, hasContent: false, inCall: false, dictating: true }), "send");
+  assert.equal(sendButtonMode({ generating: true, hasContent: false, inCall: false, sendWhileGenerating: true, dictating: true }), "send");
+});

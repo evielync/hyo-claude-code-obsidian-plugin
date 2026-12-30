@@ -1096,6 +1096,11 @@ button.hyo-ask-send:disabled {
 }
 
 /* Stop button — red */
+.hyo-send-btn.hyo-send-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .hyo-send-btn.hyo-stop.hyo-stop {
   background: var(--text-error);
 }

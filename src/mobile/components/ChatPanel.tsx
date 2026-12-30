@@ -383,6 +383,10 @@ export function ChatPanel({ sessionManager, plugin, app, isShown }: ChatPanelPro
     [app, plugin.manifest.dir, plugin.manifest.id]
   );
 
+  // Send tapped while dictating: the tab to send from once the words land.
+  const [sendAfterTake, setSendAfterTake] = useState<string | null>(null);
+  const [takeToSend, setTakeToSend] = useState<string | null>(null);
+
   const voiceMode = useVoiceMode({
     store: recordingStore,
     stt: dictation,
@@ -411,6 +415,9 @@ export function ChatPanel({ sessionManager, plugin, app, isShown }: ChatPanelPro
         const joined = existing.trim() ? `${existing.trimEnd()} ${text}` : text;
         return { ...prev, [activeTabId]: joined };
       });
+      // Only send from the tab the send was tapped on.
+      if (sendAfterTake === activeTabId) setTakeToSend(activeTabId);
+      setSendAfterTake(null);
     },
   });
 
@@ -962,6 +969,24 @@ export function ChatPanel({ sessionManager, plugin, app, isShown }: ChatPanelPro
     }
   }, [inputValues, activeTabId, attachedFiles, sendMessage]);
 
+  // Runs after the transcript is in the box, so handleSend sees it.
+  useEffect(() => {
+    if (takeToSend === null) return;
+    setTakeToSend(null);
+    if (takeToSend === activeTabId) handleSend();
+  }, [takeToSend, activeTabId, handleSend]);
+
+  // A take that fails isn't sent later behind your back: retrying it puts the
+  // words in the box for you to send.
+  useEffect(() => {
+    if (voiceMode.voiceState === "error" || voiceMode.voiceState === "idle") setSendAfterTake(null);
+  }, [voiceMode.voiceState]);
+
+  const sendDictation = useCallback(() => {
+    setSendAfterTake(activeTabId);
+    if (voiceMode.voiceState === "listening") voiceMode.stopRecording();
+  }, [activeTabId, voiceMode]);
+
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (slashMenuOpen && slashItems.length > 0) {
@@ -1428,8 +1453,10 @@ export function ChatPanel({ sessionManager, plugin, app, isShown }: ChatPanelPro
                 hasContent: !!inputValue.trim() || attachedFiles.length > 0,
                 inCall: inVoiceView,
                 sendWhileGenerating: true,
+                dictating,
               })}
-              onSend={handleSend}
+              disabled={voiceMode.voiceState === "thinking"}
+              onSend={dictating ? sendDictation : handleSend}
               onStop={stopGeneration}
               onCall={() => {
                 if (!activeVoiceMode) handleVoiceModeToggle();

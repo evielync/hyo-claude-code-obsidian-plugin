@@ -6,12 +6,14 @@ import React from "react";
  *   - there's something to send → send;
  *   - the box is empty → start a voice call.
  * Typing swaps call → send; clearing swaps back. During a call the call bar
- * is the control, so the button stays send. Shared by desktop and the phone.
+ * is the control, so the button stays send. While dictating it's send too:
+ * one tap finishes the take and sends it. Shared by desktop and the phone.
  */
 
 export type SendButtonMode = "stop" | "send" | "call";
 
-export function sendButtonMode(opts: { generating: boolean; hasContent: boolean; inCall: boolean; sendWhileGenerating?: boolean }): SendButtonMode {
+export function sendButtonMode(opts: { generating: boolean; hasContent: boolean; inCall: boolean; sendWhileGenerating?: boolean; dictating?: boolean }): SendButtonMode {
+  if (opts.dictating) return "send";
   // Where Return doesn't send, the button is the only way to queue a follow-up.
   if (opts.generating) return opts.sendWhileGenerating && opts.hasContent ? "send" : "stop";
   if (opts.hasContent || opts.inCall) return "send";
@@ -23,11 +25,14 @@ export function SendButton({
   onSend,
   onStop,
   onCall,
+  disabled,
 }: {
   mode: SendButtonMode;
   onSend: () => void;
   onStop: () => void;
   onCall: () => void;
+  /** Greys out send while a take is being transcribed. */
+  disabled?: boolean;
 }) {
   if (mode === "stop") {
     return (
@@ -52,7 +57,7 @@ export function SendButton({
     );
   }
   return (
-    <button className="hyo-send-btn" title="Send (Enter)" aria-label="Send" onClick={onSend}>
+    <button className="hyo-send-btn" title="Send (Enter)" aria-label="Send" onClick={onSend} disabled={disabled}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
         <path d="M8 14V2M8 2L3 7M8 2L13 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
