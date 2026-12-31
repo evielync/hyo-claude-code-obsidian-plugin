@@ -5158,8 +5158,11 @@ textarea.hyo-textarea-full, .setting-item-control textarea.hyo-textarea-full { w
 .hyo-app.hyo-keyboard-lifted { padding-bottom: var(--hyo-keyboard-lift); }
 
 /* Typing in Hyo with the on-screen keyboard up (keyboard-avoidance.ts marks the
-   drawer). The drawer's tab bar would sit between the box and the keyboard. */
-.is-mobile .workspace-drawer.hyo-keyboard-up .workspace-drawer-tab-bar { display: none; }
+   drawer). The drawer's tab bar and its header (sync button, word count) would sit
+   between the box and the keyboard, and Obsidian's fade would lie over the box. */
+.is-mobile .workspace-drawer.workspace-drawer.hyo-keyboard-up .workspace-drawer-tab-bar,
+.is-mobile .workspace-drawer.workspace-drawer.hyo-keyboard-up .workspace-drawer-header { display: none; }
+.is-mobile.is-floating-nav .workspace-drawer.hyo-keyboard-up .workspace-leaf-content[data-type="hyo-plugin-view"]::after { content: none; }
 /* Obsidian's native interface keeps the bottom of a panel clear for its floating
    buttons, fades it out and lays a strip over it. With the keyboard up the only
    button there is the round X, so the box takes that space and leaves room
@@ -5178,6 +5181,11 @@ textarea.hyo-textarea-full, .setting-item-control textarea.hyo-textarea-full { w
   padding-inline-end: calc(var(--native-button-size, 44px) + var(--size-4-4));
   padding-bottom: var(--size-4-2);
 }
+/* A half-width panel leaves the box too narrow for its row of buttons beside the
+   X. The agent's name gives way, never the send button. */
+.is-mobile .hyo-keyboard-up .hyo-input-controls { gap: 2px; }
+.is-mobile .hyo-keyboard-up .hyo-input-controls .hyo-session-chip { flex: 0 1 auto; min-width: 0; padding-inline: 4px; gap: 5px; overflow: hidden; }
+.is-mobile .hyo-keyboard-up .hyo-input-controls .hyo-session-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Desktop chat: fixed presentation that used to be inline styles. */
 .hyo-tool-call-header.hyo-tool-call-header-static { cursor: default; }
