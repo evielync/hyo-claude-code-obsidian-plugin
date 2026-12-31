@@ -302,3 +302,40 @@ test("Recover session from the phone: the Mac repairs the file and says how it w
   const r2 = await client.repairSession("missing");
   assert.match(r2.reason || "", /not found/);
 });
+
+test("a link that dies silently in the background is replaced on coming back", async (t) => {
+  const server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+  await new Promise<void>((r) => server.once("listening", () => r()));
+  const heard: string[][] = [];
+  let deaf = false; // the first socket goes quiet without closing
+  server.on("connection", (ws) => {
+    const n = heard.push([]) - 1;
+    ws.on("message", (d) => {
+      const type = JSON.parse(String(d)).type;
+      heard[n].push(type);
+      if (type === "ping" && !(deaf && n === 0)) ws.send(JSON.stringify({ type: "gateway", subtype: "pong" }));
+    });
+  });
+  const client = GatewayClient.get(`ws://127.0.0.1:${(server.address() as any).port}`);
+  t.after(() => {
+    client.destroy();
+    for (const ws of server.clients) ws.terminate();
+    server.close();
+  });
+  await waitFor("connected", () => client.getStatus() === "connected");
+  let resumed = 0;
+  client.onResumed(() => resumed++);
+
+  // A healthy link: kept, and conversations are read again.
+  client.resume(300);
+  await waitFor("read again", () => resumed === 1);
+  assert.equal(heard.length, 1);
+
+  // A dead one: replaced, and what was typed meanwhile goes on the new link.
+  deaf = true;
+  client.resume(300);
+  client.attach("tab", "sid");
+  await waitFor("read again on a new link", () => resumed === 2);
+  await waitFor("the waiting message arrives", () => heard.length === 2 && heard[1].includes("attach"));
+  assert.ok(!heard[0].includes("attach"));
+});

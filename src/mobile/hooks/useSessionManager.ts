@@ -1510,11 +1510,11 @@ export function useSessionManager(options: SessionManagerOptions) {
    * anything still waiting to go from here. Skipped while a turn is under
    * way (the Mac's catch-up for that turn rebuilds it).
    */
-  const catchUp = (id: string) => {
+  const catchUp = (id: string, evenIfGenerating = false) => {
     const url = optionsRef.current.gatewayUrl;
     const tab = stateRef.current.tabs.find((t) => t.id === id);
     const transport = transportsRef.current[id];
-    if (!url || !tab?.cliSessionId || !transport || tab.generating) return;
+    if (!url || !tab?.cliSessionId || !transport || (tab.generating && !evenIfGenerating)) return;
     const sessionId = tab.cliSessionId;
     const wait = optionsRef.current.historyTimeoutMs ?? HISTORY_TIMEOUT_MS;
     settleWithin(loadSessionHistory(url, sessionId, { tabId: transport.wireId, timeoutMs: wait }), wait + 5000, "Your Mac didn't send it in time.")
@@ -1523,14 +1523,45 @@ export function useSessionManager(options: SessionManagerOptions) {
         setState((prev) => ({
           ...prev,
           tabs: prev.tabs.map((t) => {
-            if (t.id !== id || t.cliSessionId !== sessionId || t.generating) return t;
+            // A turn that started again since we asked is the newer picture.
+            if (t.id !== id || t.cliSessionId !== sessionId || turnRunningRef.current[id]) return t;
             return { ...t, messages: [...messages, ...t.messages.filter((m) => !!m.queuedId)], historyOffset: history.offset };
           }),
         }));
       })
-      .catch((e: unknown) => console.error("[hyo] Couldn't catch the conversation up:", errorMessage(e)));
+      .catch((e: unknown) => {
+        console.error("[hyo] Couldn't catch the conversation up:", errorMessage(e));
+        transport.attach();
+      });
   };
   catchUpRef.current = catchUp;
+
+  /**
+   * Back in front, or reconnected: read every open conversation again. Asking
+   * for the history subscribes the tab afresh, so a turn still under way is
+   * replayed on top of it and carries on live. A turn that finished while we
+   * weren't hearing it is simply in the history.
+   */
+  const readAgain = () => {
+    for (const tab of stateRef.current.tabs) {
+      const transport = transportsRef.current[tab.id];
+      if (!transport || !tab.cliSessionId || tab.loading) continue;
+      transport.detach();
+      turnEnded(tab.id);
+      if (jobsRunning(tab.id)) setJobs(tab.id, {});
+      setState((prev) => ({
+        ...prev,
+        tabs: prev.tabs.map((t) => (t.id === tab.id ? { ...t, generating: false } : t)),
+      }));
+      catchUp(tab.id, true);
+    }
+  };
+  const readAgainRef = useRef(readAgain);
+  readAgainRef.current = readAgain;
+  useEffect(() => {
+    if (!options.gatewayUrl) return;
+    return GatewayClient.get(options.gatewayUrl).onResumed(() => readAgainRef.current());
+  }, [options.gatewayUrl]);
 
   /** Try loading a conversation's history again (after it failed). */
   const retryLoad = useCallback((tabId: string) => {

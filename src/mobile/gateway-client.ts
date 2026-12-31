@@ -91,6 +91,10 @@ const RPC_TIMEOUT_MS = 35_000;
 export const HISTORY_TIMEOUT_MS = 30_000;
 const MAX_BACKOFF_MS = 30_000;
 const MAX_QUEUED_MESSAGES = 200;
+// Away longer than this and the phone checks its link and reads again.
+const AWAY_MS = 5_000;
+// How long the Mac has to answer that check before the link counts as dead.
+const PROBE_MS = 4_000;
 
 /** Search hits from the Mac: session id → the matched line. */
 function searchHits(raw: unknown): Record<string, string> {
@@ -133,6 +137,13 @@ export class GatewayClient {
   // it changes. Listeners also run after every reconnect.
   private openListeners = new Set<(entries: OpenEntry[], meta: { ack?: number; sync?: number }) => void>();
   private connectListeners = new Set<() => void>();
+  // Coming back to the app (resume below).
+  private resumedListeners = new Set<() => void>();
+  private probeTimer: number | null = null;
+  // The link dropped, or the app was away: what's shown may be behind.
+  private behind = false;
+  private hiddenAt: number | null = null;
+  private unwatch: (() => void) | null = null;
   private renamePending = new Map<string, PendingRPC<string>>();
   private repairPending = new Map<string, PendingRPC<RepairReply>>();
   private titlePending = new Map<string, PendingRPC<string | null>>();
@@ -161,6 +172,7 @@ export class GatewayClient {
   private constructor(url: string) {
     this.url = url;
     this.connect();
+    this.watchVisibility();
   }
 
   // ---- connection status ----
@@ -178,6 +190,96 @@ export class GatewayClient {
   onStatusChange(listener: (s: ConnectionStatus) => void): () => void {
     this.statusListeners.add(listener);
     return () => this.statusListeners.delete(listener);
+  }
+
+  // ---- coming back to the app ----
+
+  private watchVisibility(): void {
+    if (typeof activeDocument === "undefined") return;
+    const doc = activeDocument;
+    const changed = () => {
+      if (doc.visibilityState === "hidden") {
+        this.hiddenAt = Date.now();
+        return;
+      }
+      const away = this.hiddenAt === null ? 0 : Date.now() - this.hiddenAt;
+      this.hiddenAt = null;
+      if (away >= AWAY_MS) this.resume();
+    };
+    doc.addEventListener("visibilitychange", changed);
+    this.unwatch = () => doc.removeEventListener("visibilitychange", changed);
+  }
+
+  /**
+   * The app is in front again. The phone can kill the connection while it's in
+   * the background without ever saying so, so the socket still looks open and
+   * nothing more arrives. Ask the Mac to answer; if it doesn't, start a new
+   * connection. Either way, listeners then read their conversations again.
+   */
+  resume(probeMs: number = PROBE_MS): void {
+    if (this.destroyed || !this.url || this.probeTimer !== null) return;
+    this.behind = true;
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      // Anything sent from here waits until the Mac has answered.
+      this.probeTimer = window.setTimeout(() => this.replaceSocket(), probeMs);
+      this.ws.send(JSON.stringify({ type: "ping" }));
+      return;
+    }
+    this.replaceSocket();
+  }
+
+  private replaceSocket(): void {
+    if (this.probeTimer !== null) window.clearTimeout(this.probeTimer);
+    this.probeTimer = null;
+    if (this.reconnectTimer) window.clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    const old = this.ws;
+    this.ws = null;
+    if (old) {
+      // A dead socket can take minutes to report closing: stop listening to it.
+      old.onopen = old.onmessage = old.onclose = old.onerror = null;
+      try {
+        old.close();
+      } catch {
+        // Already closed
+      }
+    }
+    this.behind = true;
+    this.reconnectAttempts = 1;
+    this.connect();
+  }
+
+  private flushOutbox(): void {
+    const queued = this.outbox;
+    this.outbox = [];
+    for (const msg of queued) {
+      if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(msg);
+    }
+  }
+
+  private caughtUp(): void {
+    if (!this.behind) return;
+    this.behind = false;
+    for (const l of [...this.resumedListeners]) {
+      try {
+        l();
+      } catch (e) {
+        console.error("[hyo] Reading a conversation again failed:", e);
+      }
+    }
+  }
+
+  /** Runs once the link is good again after a drop or time away. */
+  onResumed(listener: () => void): () => void {
+    this.resumedListeners.add(listener);
+    return () => {
+      this.resumedListeners.delete(listener);
+    };
+  }
+
+  /** Stop hearing a conversation for a moment, keeping the tab's handler. */
+  detach(tabId: string): void {
+    this.send({ type: "stop", tabId });
   }
 
   // ---- connection lifecycle ----
@@ -222,11 +324,7 @@ export class GatewayClient {
       if (this.viewingId !== undefined && this.ws?.readyState === WebSocket.OPEN) {
         this.ws.send(JSON.stringify({ type: "viewing", id: this.viewingId }));
       }
-      const queued = this.outbox;
-      this.outbox = [];
-      for (const msg of queued) {
-        if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(msg);
-      }
+      this.flushOutbox();
       // After the queue, so anything asked for here is answered with what
       // was sent while offline already applied.
       for (const l of [...this.connectListeners]) {
@@ -236,9 +334,14 @@ export class GatewayClient {
           console.error("[hyo] A gateway reconnect listener failed:", e);
         }
       }
+      this.caughtUp();
     };
 
     ws.onmessage = (ev: MessageEvent<unknown>) => {
+      // Anything from the Mac proves the link is alive.
+      const probed = this.probeTimer !== null;
+      if (this.probeTimer !== null) window.clearTimeout(this.probeTimer);
+      this.probeTimer = null;
       let msg: unknown;
       try {
         msg = JSON.parse(typeof ev.data === "string" ? ev.data : String(ev.data));
@@ -246,11 +349,18 @@ export class GatewayClient {
         return;
       }
       if (isRecord(msg)) this.handleMessage(msg);
+      if (probed) {
+        this.flushOutbox();
+        this.caughtUp();
+      }
     };
 
     ws.onclose = () => {
       debug("[hyo-gateway] Closed");
       this.ws = null;
+      this.behind = true;
+      if (this.probeTimer !== null) window.clearTimeout(this.probeTimer);
+      this.probeTimer = null;
       // Do NOT tell tabs they're closed here. The gateway now holds each live
       // tab's process in a grace period when our socket drops (see
       // hyo-gateway.mjs) instead of killing it — so an in-flight conversation
@@ -286,6 +396,10 @@ export class GatewayClient {
 
   destroy(): void {
     this.destroyed = true;
+    this.unwatch?.();
+    if (this.probeTimer !== null) window.clearTimeout(this.probeTimer);
+    this.probeTimer = null;
+    this.resumedListeners.clear();
     if (this.reconnectTimer) window.clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     try {
@@ -336,7 +450,7 @@ export class GatewayClient {
 
   private send(obj: Record<string, unknown>): void {
     const payload = JSON.stringify(obj);
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN && this.probeTimer === null) {
       this.ws.send(payload);
     } else {
       // Queue while disconnected — flushed on reconnect. Bounded so a long

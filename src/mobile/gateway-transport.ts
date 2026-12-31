@@ -101,6 +101,11 @@ export class GatewayTransport {
     this.client.attach(this.tabId, this.options.sessionId);
   }
 
+  /** Stop hearing the conversation until it's next asked for. */
+  detach(): void {
+    this.client.detach(this.tabId);
+  }
+
   /** The persona sent with each message (voice mode changes it). */
   setAppendSystemPrompt(prompt: string | undefined): void {
     this.options.appendSystemPrompt = prompt;
