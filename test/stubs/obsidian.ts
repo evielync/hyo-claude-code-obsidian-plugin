@@ -22,3 +22,4 @@ export function requireApiVersion(): boolean {
 export async function requestUrl(): Promise<never> {
   throw new Error("requestUrl isn't available in tests");
 }
+export class FileSystemAdapter {}
